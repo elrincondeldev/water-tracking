@@ -1,1 +1,1 @@
-export { settingsKey, useSettings } from "./api/use-settings";
+export { goalKey, settingsKey, useGoal, useSettings } from "./api/use-settings";

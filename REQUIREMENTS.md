@@ -1,6 +1,6 @@
-# Gota: product requirements
+# Water Tracking: product requirements
 
-Gota is a self-hosted smart coaster that tracks how much water one person drinks. A **node** (ESP32-S3 + HX711 + 10 kg load cell inside a 3D-printed base) weighs the bottle. The **API** turns weight changes into drinks, stores the full history and serves it to a **web app** and a **macOS menu bar app**. Everything runs on the local network, on a MacBook or on a ZimaBoard, with Docker.
+Water Tracking is a self-hosted smart coaster that tracks how much water one person drinks. A **node** (ESP32-S3 + HX711 + 10 kg load cell inside a 3D-printed base) weighs the bottle. A **macOS app** is the control panel: it lives in the menu bar, opens a dashboard window, and runs the **API** as a bundled sidecar that turns weight changes into drinks and stores the full history. Everything runs on the local network, on the user's Mac.
 
 This document is the source of truth for scope, architecture and roadmap. `docs/protocol.md` (created in Phase 1) is the source of truth for the node ↔ API contract.
 
@@ -10,13 +10,13 @@ This document is the source of truth for scope, architecture and roadmap. `docs/
 - Set a daily goal and see progress toward it in a calm, beautiful, animated UI.
 - Get gentle reminders on my Mac when I fall behind, and nothing when I don't.
 - Manage the bottle: start counting with a new bottle, handle refills, fix wrong entries.
-- Own the data: no cloud, no accounts, no telemetry. One `docker compose up` on the LAN.
+- Own the data: no cloud, no accounts, no telemetry. Install one Mac app; the coaster talks to it over the LAN.
 
 ## 2. Non-goals
 
 - Multiple users, accounts, households or sharing.
 - Cloud hosting, remote access from outside the LAN, sync services.
-- Native iOS/Android apps. The web app must work well on a phone browser instead.
+- Native iOS/Android apps, and a web app. The Mac app is the only UI.
 - Tracking drinks other than water from the bottle (manual entries cover the rest).
 - Medical or hydration advice beyond a user-defined goal.
 - Windows or Linux desktop apps.
@@ -64,7 +64,7 @@ API side (domain logic, pure and unit-tested):
 - Compare each `placed`/`changed` weight with the last baseline of the active bottle.
 - Drop of 5–600 g → **sip** of that many ml (1 g of water = 1 ml).
 - Rise ≥ 5 g → **refill** (not counted).
-- Drop > 600 g → **unclassified**: stays `pending` and is shown in the web app to confirm as drink or discard.
+- Drop > 600 g → **unclassified**: stays `pending` and is shown in the Mac app to confirm as drink or discard.
 - Change < 5 g → no event.
 - When a sip, refill or unclassified drop is recorded, the new weight becomes the baseline. Smaller changes keep the old baseline, so small sips add up.
 - A **bottle reset** restarts counting without producing an intake: the bottle on the plate becomes the baseline, or, if the plate is empty, the next placement does.
@@ -85,7 +85,7 @@ Thresholds live in one config module in each side and are covered by tests using
 
 ### 5.2 API
 
-- Node.js 24 LTS, TypeScript (strict), Fastify, zod (shared from `packages/contracts`), Drizzle ORM, SQLite (single file in a Docker volume).
+- Node.js 24 LTS, TypeScript (strict), Fastify, zod (shared from `packages/contracts`), Drizzle ORM, SQLite (single file in the Mac app's data folder).
 - Endpoints (exact shapes live in `packages/contracts`):
   - `POST /api/v1/node/events`: batch ingest from the node, returns the highest accepted `seq`.
   - `GET /api/v1/summary/today`: total ml, goal, progress, last sip, current bottle weight.
@@ -98,34 +98,30 @@ Thresholds live in one config module in each side and are covered by tests using
 - Stores timestamps in UTC; aggregates days in the user's IANA timezone (default `Europe/Madrid`).
 - No user authentication in v1: LAN-only, single user. Node ingest requires the device token.
 
-### 5.3 Web app
+### 5.3 macOS app
 
-- Vite, React 19, TypeScript (strict), Feature-Sliced Design, TanStack Query, React Router, Tailwind CSS, Motion for animation.
-- Served as static files by nginx, which also proxies `/api` to the API.
-- Screens:
-  - **Today**: animated progress toward the goal (e.g. filling drop or ring), total ml, sips as a timeline, live bottle weight, last drink time.
-  - **History**: day/week/month views, goal line, streaks, tap a day to see its sips.
-  - **Bottle**: current baseline and weight, "reset bottle" (new bottle or full refill), optional bottle name/capacity.
-  - **Review**: unclassified drops to confirm or discard; edit or delete any intake; add manual intakes.
-  - **Settings**: daily goal, timezone, reminder rules, device status.
-- Minimal and calm: lots of whitespace, one accent color, light and dark mode, `prefers-reduced-motion` respected, responsive down to phone width.
-
-### 5.4 macOS app
-
-- Tauri v2 + React + TypeScript, same FSD conventions and shared packages as the web app.
-- Lives in the menu bar (no Dock icon). Clicking the icon opens a small popover anchored under it with today's total, progress toward the goal and the last few sips. Menu bar title can show a compact progress (e.g. `1.2 / 2 L`).
+- Tauri v2 + React + TypeScript, Feature-Sliced Design, TanStack Query, React Router, Tailwind CSS, Motion for animation.
+- Runs the API: the bundle ships a self-contained Node binary (`gota-node`) and the bundled API. On launch the app starts it on port 3000, listening on the LAN, with the database in the app data folder. It stops with the app (its stdin pipe closes).
+- Owns the device token: generated on first launch, stored in the app data folder (mode 600), shown in Settings with the serial commands that configure the coaster, and replaceable with the coaster's existing token.
+- Menu bar (no Dock icon while only the popover is used). Clicking the icon opens a popover with today's total, progress, quick-add buttons, pending reviews and the last few sips. The menu bar title shows a compact progress (e.g. `1.2 / 2 L`).
+- Dashboard window (opens from the popover or the tray menu; the app shows a Dock icon while it is open):
+  - **Today**: animated drop, progress and pace, quick add with undo, stats, today's drinks with edit/delete.
+  - **History**: day/week/month views, goal line, streaks, goal-met days, tap a bucket to see its drinks.
+  - **Bottle**: current bottle (name, capacity, baseline, live weight, drunk from it, refills) and a guided "start a new bottle" flow that shows whether the coaster sees a bottle.
+  - **Activity**: unclassified drops to confirm or discard, add manual drinks, day-by-day log with edit/delete.
+  - **Settings**: daily goal, reminders and quiet hours (saved as they change), timezone, coaster status, coaster connection (address, token, serial commands), launch at login, server restart, data folder.
 - Native notifications for reminders, computed locally from the live summary and settings:
   - No sip for N minutes during active hours.
   - Behind the expected pace for the time of day.
   - Silent during quiet hours, and never repeats a reminder while snoozed.
-- Launch at login, configurable API URL, works offline (shows last known data, marks it stale).
-- Not containerized: it is a native app that talks to the API over the LAN.
+- Works offline from its own server (shows last known data, marks it stale).
+- Minimal and calm: native-feeling sidebar, one accent color, light and dark mode, `prefers-reduced-motion` respected.
 
-### 5.5 Deployment
+### 5.4 Installation
 
-- `docker-compose.yml` at the root runs `api` and `web`. Same file for MacBook (arm64) and ZimaBoard (x86_64); images build locally.
-- SQLite file and config in a named volume. Backups are a copy of that file.
-- The node is configured with the host's LAN address or mDNS name.
+- `pnpm --filter desktop app:build` produces `Water Tracking.app` with Node and the API inside. Copy it to `/Applications`.
+- SQLite lives in `~/Library/Application Support/app.gota.desktop/gota.db`. Backups are a copy of that file while Water Tracking is quit.
+- The node is configured with the Mac's LAN address and the device token shown in Settings.
 
 ## 6. Data model (initial)
 
@@ -142,19 +138,17 @@ Thresholds live in one config module in each side and are covered by tests using
 
 ```
 apps/
-  api/          Fastify + Drizzle + SQLite
-  web/          React web app (FSD)
-  desktop/      Tauri v2 menu bar app (FSD)
+  api/          Fastify + Drizzle + SQLite, bundled into the Mac app
+  desktop/      Tauri v2 menu bar app and dashboard (FSD)
   node-sim/     simulated node that replays fixtures/sessions against the API
 packages/
   contracts/    zod schemas and types: node protocol and API DTOs
-  api-client/   typed REST + SSE client used by web and desktop
+  api-client/   typed REST + SSE client used by desktop
   ui/           design tokens and shared presentational components
 firmware/       PlatformIO project for the node
 fixtures/
   sessions/     recorded node sessions (JSONL) used by tests and node-sim
-docs/           protocol.md, hardware.md, deployment.md
-docker-compose.yml
+docs/           protocol.md, hardware.md
 ```
 
 Monorepo with pnpm workspaces. Biome for lint and format, Vitest for tests, Steiger to enforce FSD boundaries.
@@ -191,7 +185,7 @@ Done when: replaying the recorded sessions produces exactly the expected sips/re
 
 Done when: real drinks appear in the API within seconds, and events produced while the API is stopped arrive in order after it restarts. ✅
 
-### Phase 4: web app
+### Phase 4: web app (removed in Phase 6)
 
 - Today, History, Bottle, Review and Settings screens with live updates.
 - Served by the `web` container.
@@ -204,20 +198,26 @@ Done when: every action in section 5.3 works against the API with the real node 
 
 Done when: the app shows live progress, sends a reminder after the configured idle time during active hours and stays silent during quiet hours. ✅
 
-### Phase 6: hardening
+### Phase 6: Mac-only control panel
 
-- Deployment guide for ZimaBoard, backups and restore, device health alerts in the UI.
-- Tare and calibrate from the web (downlink to the node).
+- Drop the web app, Docker and the ZimaBoard target. The Mac app bundles and runs the API.
+- Dashboard window with Today, History, Bottle, Activity and Settings; device token and coaster connection managed from the app.
+
+Done when: a fresh Mac can install `Water Tracking.app`, the coaster can be pointed at it from the Settings screen alone, and every action in section 5.3 works with the real node or node-sim.
+
+### Phase 7: hardening
+
+- Backups and restore from the app, device health alerts in the UI.
+- Tare and calibrate from the Mac app (downlink to the node).
 - OTA firmware updates.
 
-Done when: a fresh ZimaBoard can be set up from the guide alone and a backup restores the full history.
+Done when: a backup restores the full history and the coaster can be calibrated without a serial cable.
 
 ## 9. Open questions
 
 - Apple Health export: out of scope for now; revisit after Phase 5.
-- HTTPS on the LAN. Browsers only run service workers on secure origins, so over `http://<host>:8080` the PWA can't install or work offline (it does on `localhost`). Deferred; a local-CA proxy such as Caddy is the likely answer.
+- mDNS for the coaster to find the Mac by name instead of a fixed IP.
 
 Decided in Phase 4:
 
-- The web app is a full PWA: manifest, icons and a service worker that keeps the last API data readable offline.
 - No bottle profiles for now: without an empty weight per bottle the app can't show "ml left in bottle", and that's acceptable.

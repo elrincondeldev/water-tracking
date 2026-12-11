@@ -17,20 +17,24 @@ describe("CORS", () => {
     },
   );
 
-  it("allows preflight for writes from the desktop app", async () => {
-    ctx = testApp();
-    const response = await ctx.app.inject({
-      method: "OPTIONS",
-      url: "/api/v1/intakes",
-      headers: {
-        origin: "tauri://localhost",
-        "access-control-request-method": "POST",
-        "access-control-request-headers": "content-type",
-      },
-    });
-    expect(response.statusCode).toBe(204);
-    expect(response.headers["access-control-allow-origin"]).toBe("tauri://localhost");
-  });
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "allows preflight for %s from the desktop app",
+    async (method) => {
+      ctx = testApp();
+      const response = await ctx.app.inject({
+        method: "OPTIONS",
+        url: "/api/v1/intakes/1",
+        headers: {
+          origin: "tauri://localhost",
+          "access-control-request-method": method,
+          "access-control-request-headers": "content-type",
+        },
+      });
+      expect(response.statusCode).toBe(204);
+      expect(response.headers["access-control-allow-origin"]).toBe("tauri://localhost");
+      expect(response.headers["access-control-allow-methods"]).toContain(method);
+    },
+  );
 
   it("does not allow other websites", async () => {
     expect(

@@ -7,8 +7,7 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc -p .",
     "db:generate": "drizzle-kit generate",
-    "build": "node build.mjs",
-    "start": "node --env-file-if-exists=../../.env dist/main.js"
+    "build": "node build.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11",

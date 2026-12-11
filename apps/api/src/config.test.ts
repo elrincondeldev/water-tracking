@@ -10,6 +10,7 @@ describe("loadConfig", () => {
       DATABASE_PATH: "data/gota.db",
       HOST: "0.0.0.0",
       PORT: 3000,
+      GOTA_EXIT_WITH_PARENT: false,
     });
   });
 

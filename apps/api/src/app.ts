@@ -32,7 +32,10 @@ export function buildApp({ db, deviceToken, now = () => new Date(), logger = fal
   const app = Fastify({ logger });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  app.register(cors, { origin: DESKTOP_ORIGINS });
+  app.register(cors, {
+    origin: DESKTOP_ORIGINS,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+  });
   app.setErrorHandler(errorHandler);
   app.setNotFoundHandler((_request, reply) =>
     reply.code(404).send(apiError("not_found", "Route not found")),

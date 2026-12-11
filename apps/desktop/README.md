@@ -1,24 +1,35 @@
-# Gota for macOS
+# Water Tracking for macOS
 
-A menu bar app: today's progress in the menu bar, a popover with the drop and recent sips, and reminders as native notifications. It talks to the Gota API over the LAN.
+The Water Tracking control panel. It lives in the menu bar, opens a dashboard window, and runs the Water Tracking API itself, so the coaster talks straight to this Mac.
 
-## Run in development
-
-```bash
-pnpm --filter desktop tauri dev
-```
-
-The first build compiles the Rust side and takes a few minutes. `VITE_GOTA_API_URL` points it at another API. Notifications only work in the bundled app.
+- **Popover** (click the drop in the menu bar): today's progress, quick add, the last few sips, pause reminders.
+- **Dashboard** (↗ in the popover, or "Open Water Tracking…" in the menu bar icon's menu): Today, History, Bottle, Activity and Settings.
 
 ## Install
 
 ```bash
-pnpm --filter desktop tauri build --bundles app
-cp -R apps/desktop/src-tauri/target/release/bundle/macos/Gota.app /Applications/
+pnpm --filter desktop app:build --bundles app
+cp -R "apps/desktop/src-tauri/target/release/bundle/macos/Water Tracking.app" /Applications/
 ```
 
-Open Gota, click the drop in the menu bar, then ⚙︎ to set the API address (e.g. `http://192.168.1.10:3000`) and turn on "Open Gota at login". Allow notifications when macOS asks.
+The build copies a self-contained Node binary into the app. Homebrew's `node` links against Homebrew libraries and is skipped; the build uses the official Node from `.nvmrc` (`nvm install`) or `GOTA_NODE_BINARY`.
 
-The app isn't signed, so the first time macOS may refuse to open it: right-click Gota.app → Open.
+The first launch opens Settings:
 
-Reminders follow the settings in the web app (Settings → Day and reminders): idle time, pace reminders and quiet hours. "Pause 1 h" in the popover silences them for an hour.
+1. Under **Connect the coaster**, copy the serial commands (server address and device token) and paste them into the coaster's serial console (`pio device monitor -b 115200`). If the coaster already has a token, use **Use existing token…** instead.
+2. Allow notifications, and allow `gota-node` to accept incoming connections if macOS asks.
+3. Turn on **Open Water Tracking at login**.
+
+The app isn't signed, so the first time macOS may refuse to open it: right-click Water Tracking.app → Open.
+
+## Data
+
+Everything lives in `~/Library/Application Support/app.gota.desktop/`: `gota.db` (the history) and `device-token`. Back up `gota.db` while Water Tracking is quit. The server log is in `~/Library/Logs/app.gota.desktop/server.log`.
+
+## Develop
+
+```bash
+pnpm --filter desktop app:dev
+```
+
+This runs `pnpm dev` (API in watch mode plus the UI) and opens the app against it; the API reads its token from `.env`. Development builds don't start the bundled server. Notifications only work in the bundled app. `pnpm dev` alone serves the dashboard at http://localhost:1420 (add `?window=popover` for the popover).

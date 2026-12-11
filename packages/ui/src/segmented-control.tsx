@@ -15,7 +15,7 @@ export function SegmentedControl<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className="inline-flex rounded-full bg-sunken p-1">
+    <fieldset className="inline-flex rounded-lg bg-sunken p-0.5">
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <label key={option.value} className="cursor-pointer">
@@ -27,7 +27,7 @@ export function SegmentedControl<T extends string>({
             onChange={() => onChange(option.value)}
             className="peer sr-only"
           />
-          <span className="block rounded-full px-4 py-1.5 text-sm text-muted transition peer-checked:bg-raised peer-checked:font-medium peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent hover:text-text">
+          <span className="block rounded-md px-3 py-1 text-xs text-muted transition peer-checked:bg-raised peer-checked:font-medium peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent hover:text-text">
             {option.label}
           </span>
         </label>

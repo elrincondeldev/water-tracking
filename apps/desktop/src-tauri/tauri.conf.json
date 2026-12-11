@@ -1,10 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Gota",
+  "productName": "Water Tracking",
   "version": "0.1.0",
   "identifier": "app.gota.desktop",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "pnpm --workspace-root dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
@@ -14,16 +14,37 @@
     "windows": [
       {
         "label": "popover",
-        "title": "Gota",
+        "title": "Water Tracking",
         "width": 340,
-        "height": 480,
+        "height": 520,
         "resizable": false,
         "decorations": false,
         "visible": false,
         "skipTaskbar": true,
         "alwaysOnTop": true,
         "transparent": true,
-        "windowEffects": { "effects": ["popover"], "state": "active", "radius": 12 }
+        "windowEffects": {
+          "effects": ["popover"],
+          "state": "active",
+          "radius": 12
+        }
+      },
+      {
+        "label": "dashboard",
+        "title": "Water Tracking",
+        "width": 1040,
+        "height": 720,
+        "minWidth": 800,
+        "minHeight": 560,
+        "center": true,
+        "visible": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["sidebar"],
+          "state": "followsWindowActiveState"
+        }
       }
     ],
     "security": {

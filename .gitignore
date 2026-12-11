@@ -25,3 +25,6 @@ apps/desktop/src-tauri/target/
 
 .local/
 apps/desktop/src-tauri/gen/
+
+apps/desktop/src-tauri/binaries/
+apps/desktop/src-tauri/resources/
