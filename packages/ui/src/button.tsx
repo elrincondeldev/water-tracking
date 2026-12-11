@@ -4,8 +4,8 @@ import { cx } from "./cx";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-accent-strong text-on-accent hover:opacity-90",
-  secondary: "border border-line bg-raised text-text hover:bg-sunken",
+  primary: "bg-accent-strong text-on-accent shadow-xs hover:opacity-90",
+  secondary: "border border-line bg-raised text-text shadow-xs hover:bg-sunken",
   ghost: "text-muted hover:bg-sunken hover:text-text",
   danger: "border border-line bg-raised text-danger hover:bg-sunken",
 };
@@ -17,7 +17,7 @@ export function Button({ variant = "primary", className, type = "button", ...pro
     <button
       type={type}
       className={cx(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap transition",
+        "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap transition",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         "disabled:pointer-events-none disabled:opacity-50",
         variants[variant],

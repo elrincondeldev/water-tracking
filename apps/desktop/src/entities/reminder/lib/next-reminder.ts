@@ -1,33 +1,11 @@
 import type { Settings, TodaySummary } from "@gota/contracts";
-import { formatMl } from "@gota/ui";
+import { activeDay, formatMl } from "@/shared/lib";
 
-const DAY_MINUTES = 24 * 60;
 const MIN_BEHIND_ML = 250;
 
 export type Reminder = { kind: "idle" | "pace"; title: string; body: string };
 
 export type ReminderState = { lastReminderAt: number | null; snoozedUntil: number | null };
-
-function minuteOfDay(now: Date, timezone: string): number {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const value = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return value("hour") * 60 + value("minute");
-}
-
-function toMinutes(time: string): number {
-  const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-function isQuiet(minute: number, start: number, end: number): boolean {
-  if (start === end) return false;
-  return start < end ? minute >= start && minute < end : minute >= start || minute < end;
-}
 
 function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
@@ -56,17 +34,14 @@ export function nextReminder({
   }
   if (summary.goal_ml > 0 && summary.total_ml >= summary.goal_ml) return null;
 
-  const minute = minuteOfDay(now, settings.timezone);
-  const quietStart = toMinutes(quiet_hours.start);
-  const quietEnd = toMinutes(quiet_hours.end);
-  if (isQuiet(minute, quietStart, quietEnd)) return null;
+  const day = activeDay(now, settings.timezone, quiet_hours);
+  if (day.quiet) return null;
 
-  const sinceDayStart = (minute - quietEnd + DAY_MINUTES) % DAY_MINUTES;
   const sinceDrink =
     summary.last_intake_at === null
       ? Number.POSITIVE_INFINITY
       : (nowMs - Date.parse(summary.last_intake_at)) / 60_000;
-  const idle = Math.min(sinceDrink, sinceDayStart);
+  const idle = Math.min(sinceDrink, day.elapsed_min);
   if (idle >= reminders.idle_min) {
     return {
       kind: "idle",
@@ -76,8 +51,7 @@ export function nextReminder({
   }
 
   if (reminders.pace_enabled) {
-    const dayLength = (quietStart - quietEnd + DAY_MINUTES) % DAY_MINUTES || DAY_MINUTES;
-    const expected_ml = summary.goal_ml * Math.min(sinceDayStart / dayLength, 1);
+    const expected_ml = summary.goal_ml * Math.min(day.elapsed_min / day.length_min, 1);
     const behind_ml = expected_ml - summary.total_ml;
     if (behind_ml >= Math.max(MIN_BEHIND_ML, summary.goal_ml * 0.1)) {
       return {

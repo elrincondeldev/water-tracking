@@ -8,7 +8,9 @@
     "build": "vite build",
     "tauri": "tauri",
     "typecheck": "tsc -p .",
-    "lint:fsd": "steiger ./src"
+    "lint:fsd": "steiger ./src",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build --config src-tauri/tauri.server.conf.json"
   },
   "dependencies": {
     "@gota/api-client": "workspace:^",
@@ -23,7 +25,8 @@
     "@tauri-apps/plugin-positioner": "^2",
     "motion": "^14",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "react-router": "^8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",
