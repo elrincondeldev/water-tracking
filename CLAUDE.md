@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Gota: a self-hosted smart coaster that tracks how much water one person drinks. A **node** (ESP32-S3 + HX711 + load cell) weighs the bottle and reports stable weights. An **API** (TypeScript, SQLite) turns them into drinks and stores the history. A **web app** and a **macOS menu bar app** (both React) show progress, goals and reminders. Everything runs on the LAN with Docker, on a MacBook or a ZimaBoard.
+Water Tracking: a self-hosted smart coaster that tracks how much water one person drinks. Two components: the **node** firmware (ESP32-S3 + HX711 + load cell) weighs the bottle and reports stable weights; the **macOS app** (Tauri + React) is the user's control panel and also runs the **API** (TypeScript, SQLite) as a bundled sidecar that turns weights into drinks and stores the history. Everything stays on the LAN.
 
 `REQUIREMENTS.md` is the source of truth for scope, architecture and roadmap. Read the relevant section before starting a task. `docs/protocol.md` is the source of truth for the node ↔ API contract.
 
@@ -9,9 +9,8 @@ Gota: a self-hosted smart coaster that tracks how much water one person drinks. 
 ## Layout
 
 - `firmware/`: PlatformIO, pioarduino (Arduino-ESP32 3.x), HX711 (bogde), ArduinoJson, LittleFS
-- `apps/api/`: Node 24, Fastify, zod, Drizzle, SQLite
-- `apps/web/`: Vite, React 19, TanStack Query, React Router, Tailwind, Motion. FSD.
-- `apps/desktop/`: Tauri v2 + React menu bar app. FSD.
+- `apps/api/`: Node 24, Fastify, zod, Drizzle, SQLite. Bundled into the Mac app; not deployed on its own.
+- `apps/desktop/`: Tauri v2 + React. Menu bar popover plus a dashboard window (Today, History, Bottle, Activity, Settings). Starts the API sidecar and owns the device token. FSD.
 - `apps/node-sim/`: simulated node that replays `fixtures/sessions/` against the API
 - `packages/contracts/`: zod schemas for the node protocol and API DTOs, shared by everything TS
 - `packages/api-client/`: typed REST + SSE client. `packages/ui/`: design tokens and shared components.
@@ -21,11 +20,11 @@ Gota: a self-hosted smart coaster that tracks how much water one person drinks. 
 
 ```
 pnpm install
-pnpm dev                              # api + web in watch mode
+pnpm dev                              # api + desktop UI in watch mode (UI on http://localhost:1420)
 pnpm check                            # biome + tsc + steiger
 pnpm test                             # vitest, uses node-sim fixtures, no hardware
-docker compose up -d --build          # api + web, web on http://localhost:8080
-pnpm --filter desktop tauri dev       # macOS menu bar app
+pnpm --filter desktop app:dev         # Mac app against the `pnpm dev` API (token from .env)
+pnpm --filter desktop app:build       # Water Tracking.app with the API and Node bundled in
 pio run -d firmware                   # build firmware
 pio run -d firmware -t upload         # flash
 pio device monitor -b 115200          # serial monitor
@@ -34,7 +33,7 @@ pio device monitor -b 115200          # serial monitor
 ## Hard rules
 
 - **English only in the repo**: code, identifiers, comments, docs, commit messages, UI copy. Talk to me in Spanish in chat.
-- **No secrets in git.** The repo is public. Wi-Fi credentials, device tokens and LAN addresses go in gitignored files (`firmware/secrets.ini`, `.env`). Never commit personal drinking data; fixtures are anonymized sessions only.
+- **No secrets in git.** The repo is public. Wi-Fi credentials, device tokens and LAN addresses go in gitignored files (`firmware/secrets.ini`, `.env`); the Mac app keeps its device token in its app data folder. Never commit personal drinking data; fixtures are anonymized sessions only.
 - **No cloud, no telemetry.** No outbound calls to third-party services from any component.
 - **Raw history is sacred.** `node_events` is append-only. Intakes are derived and recomputable. Never delete or rewrite user history except through an explicit user action.
 - **Hardware safety:** the HX711 runs at 3.3 V from the ESP32; never feed a 5 V DOUT into a GPIO. Pins are DT → GPIO4, SCK → GPIO5. Never tare automatically at boot. Calibration lives in NVS, never hardcoded.

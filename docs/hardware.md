@@ -70,8 +70,8 @@ Then configure the node from the console and reboot:
 ```
 set wifi.ssid <network>
 set wifi.pass <password>
-set api.url http://<api host>:3000
-set api.token <GOTA_DEVICE_TOKEN from .env>
+set api.url http://<your Mac's address>:3000
+set api.token <token from the app's Settings>
 reboot
 ```
 
